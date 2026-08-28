@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}Clientes{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark">Gestión de Clientes</h2>
+            <p class="text-muted mb-0">Listado general de clientes registrados en el sistema.</p>
+        </div>
+        <!-- Botón para abrir el modal de Crear -->
+        <button type="button" class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalCliente" onclick="prepararCreacion()">
+            + Nuevo Cliente
+        </button>
+    </div>
+
+    <div class="card shadow-sm border-0 p-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Cédula / NIT</th>
+                        <th>Teléfono</th>
+                        <th>Dirección</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cliente in clientes %}
+                    <tr>
+                        <td class="fw-bold">{{ cliente.nombre }}</td>
+                        <td>{{ cliente.cedula_o_nit|default:"N/A" }}</td>
+                        <td>{{ cliente.telefono|default:"N/A" }}</td>
+                        <td>{{ cliente.direccion|default:"N/A" }}</td>
+                        <td class="text-end">
+                            <!-- Botón Editar (Abre modal y carga los datos del cliente) -->
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    data-bs-toggle="modal" data-bs-target="#modalCliente"
+                                    onclick="prepararEdicion('{{ cliente.id }}', '{{ cliente.nombre|escapejs }}', '{{ cliente.cedula_o_nit|default:""|escapejs }}', '{{ cliente.telefono|default:""|escapejs }}', '{{ cliente.direccion|default:""|escapejs }}')">
+                                ✏️ Editar
+                            </button>
+                            <!-- Botón Eliminar (Abre modal de confirmación) -->
+                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                    data-bs-toggle="modal" data-bs-target="#modalEliminar"
+                                    onclick="prepararEliminacion('{{ cliente.id }}', '{{ cliente.nombre|escapejs }}')">
+                                🗑️Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No hay clientes registrados en este momento.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ÚNICO PARA CREAR Y EDITAR -->
+<div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="formCliente" method="POST">
+                {% csrf_token %}
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="fw-bold" id="modalClienteTitulo">Registrar Nuevo Cliente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Nombre Completo</label>
+                        <input type="text" name="nombre" id="form-nombre" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Cédula o NIT</label>
+                        <input type="text" name="cedula_o_nit" id="form-cedula" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Teléfono</label>
+                        <input type="text" name="telefono" id="form-telefono" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Dirección</label>
+                        <input type="text" name="direccion" id="form-direccion" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold" id="form-btn-submit">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR -->
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow text-center p-3">
+            <div class="modal-body">
+                <h4 class="fw-bold mb-3">¿Estás seguro?</h4>
+                <p class="text-muted mb-4">Se eliminará permanentemente al cliente <span id="eliminar-nombre-cliente" class="fw-bold text-dark"></span> del sistema.</p>
+                <form id="formEliminar" method="POST" class="d-flex justify-content-center gap-2">
+                    {% csrf_token %}
+                    <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4">Sí, eliminar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SCRIPT DE CONTROL PARA LOS MODALES -->
+<script>
+    function prepararCreacion() {
+        document.getElementById('modalClienteTitulo').innerText = 'Registrar Nuevo Cliente';
+        document.getElementById('formCliente').action = "{% url 'crear_cliente' %}";
+        document.getElementById('form-nombre').value = '';
+        document.getElementById('form-cedula').value = '';
+        document.getElementById('form-telefono').value = '';
+        document.getElementById('form-direccion').value = '';
+        document.getElementById('form-btn-submit').innerText = 'Guardar';
+    }
+
+    function prepararEdicion(id, nombre, cedula, telefono, direccion) {
+        document.getElementById('modalClienteTitulo').innerText = 'Editar Cliente';
+        document.getElementById('formCliente').action = `/clientes/editar/${id}/`;
+        document.getElementById('form-nombre').value = nombre;
+        document.getElementById('form-cedula').value = cedula;
+        document.getElementById('form-telefono').value = telefono;
+        document.getElementById('form-direccion').value = direccion;
+        document.getElementById('form-btn-submit').innerText = 'Actualizar';
+    }
+
+    function prepararEliminacion(id, nombre) {
+        document.getElementById('eliminar-nombre-cliente').innerText = nombre;
+        document.getElementById('formEliminar').action = `/clientes/eliminar/${id}/`;
+    }
+</script>
+{% endblock %}

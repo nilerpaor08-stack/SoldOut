@@ -1,0 +1,440 @@
+{% extends 'base.html' %}
+
+{% block title %}SoldOut - Minimarket{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Columna Izquierda: Escáner y Tabla del Carrito -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h4 class="card-title mb-3">🛍️ Registrar Venta</h4>
+                
+                <!-- Input del Lector de Código de Barras -->
+                <div class="input-group mb-3">
+                    <span class="input-group-text bg-white text-dark">🔍 Código de Barras</span>
+                    <input type="text" id="codigo-input" class="form-control form-control-lg" placeholder="Escanee o escriba el código..." autofocus autocomplete="off">
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de Productos en el Carrito -->
+        <div class="card shadow-sm">
+            <div class="card-body" style="height: 400px; overflow-y: auto;">
+                <table class="table table-hover align-middle">
+                    <thead class="table-white sticky-top">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Precio</th>
+                            <th style="width: 150px;">Cantidad</th>
+                            <th>Subtotal</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cart-table-body">
+                        <!-- Los productos agregados aparecerán aquí dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+            <!-- Botón para vaciar todo el carrito -->
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                <button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="mostrarModalVaciar()">
+                    🗑️ Vaciar Carrito
+                </button>
+                <span class="text-muted small">Control total del carrito de compras</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna Derecha: Resumen de Cobro, Métodos de Pago y Clientes -->
+    <div class="col-lg-4">
+        <!-- Selector de Cliente con Búsqueda Manual por Nombre -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body position-relative">
+                <h5 class="card-title mb-3">👤 Cliente</h5>
+                
+                <!-- Input de búsqueda manual por nombre -->
+                <input type="text" id="inputBuscarCliente" class="form-control mb-1" placeholder="Escribe para buscar cliente..." autocomplete="off">
+                
+                <!-- Campo oculto para almacenar el ID real del cliente seleccionado -->
+                <input type="hidden" id="cliente_id" name="cliente_id" value="">
+
+                <!-- Contenedor flotante para mostrar las sugerencias en tiempo real -->
+                <div id="sugerenciasClientes" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1000; display: none; max-height: 200px; overflow-y: auto; left: 0; padding: 0 1rem;"></div>
+                
+                <small class="text-muted d-block mt-2" id="clienteSeleccionadoTexto">Seleccionado: Consumidor Final</small>
+            </div>
+        </div>
+
+        <!-- Selector de Método de Pago -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="card-title mb-2">💳 Método de Pago</h5>
+                <select id="metodo-pago-select" class="form-select fw-bold text-primary" onchange="cambiarMetodoPago()">
+                    <option value="Efectivo">💵 Efectivo</option>
+                    <option value="Nequi">📱 Nequi</option>
+                    <option value="Daviplata">📱 Daviplata</option>
+                    <option value="Bancolombia">🏦 Bancolombia</option>
+                    <option value="Tarjeta">💳 Tarjeta Crédito / Débito</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card shadow-sm bg-white text-dark">
+            <div class="card-body">
+                <h3 class="card-title text-center mb-3">Total a Pagar</h3>
+                <h1 id="total-pagar" class="display-4 text-center text-dark fw-bold">$0.00</h1>
+                
+                <!-- Sección de efectivo -->
+                <div id="seccion-efectivo">
+                    <div class="mb-3 mt-3">
+                        <label for="efectivo-input" class="form-label">Efectivo Recibido:</label>
+                        <input type="number" id="efectivo-input" class="form-control form-control-lg text-end" placeholder="0.00">
+                    </div>
+
+                    <div class="mb-3">
+                        <h5>Cambio / Devuelto: <span id="cambio-devuelto" class="float-end text-success fw-bold">$0.00</span></h5>
+                    </div>
+                </div>
+
+                <button id="btn-cobrar" class="btn btn-success btn-lg w-100 fw-bold py-3 mt-2">COBRAR E IMPRIMIR</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal con la interfaz solicitada para vaciar carrito -->
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow text-center p-3">
+            <div class="modal-body">
+                <h4 class="fw-bold mb-3">¿Estás seguro?</h4>
+                <p class="text-muted mb-4">Se eliminarán todos los productos agregados actualmente del carrito.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger fw-bold px-4" onclick="ejecutarVaciarCarrito()">Sí, vaciar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let cart = [];
+
+    const codigoInput = document.getElementById('codigo-input');
+    const cartTableBody = document.getElementById('cart-table-body');
+    const totalPagarEl = document.getElementById('total-pagar');
+    const efectivoInput = document.getElementById('efectivo-input');
+    const cambioDevueltoEl = document.getElementById('cambio-devuelto');
+    const btnCobrar = document.getElementById('btn-cobrar');
+    const metodoPagoSelect = document.getElementById('metodo-pago-select');
+    const seccionEfectivo = document.getElementById('seccion-efectivo');
+
+    // Elementos del buscador de clientes
+    const inputBuscar = document.getElementById('inputBuscarCliente');
+    const divSugerencias = document.getElementById('sugerenciasClientes');
+    const inputClienteId = document.getElementById('cliente_id');
+    const textoSeleccionado = document.getElementById('clienteSeleccionadoTexto');
+
+    // Instancia del Modal
+    let modalEliminarInstance = null;
+    document.addEventListener("DOMContentLoaded", function() {
+        modalEliminarInstance = new bootstrap.Modal(document.getElementById('modalEliminar'));
+    });
+
+    // Lógica de búsqueda de cliente en tiempo real
+    inputBuscar.addEventListener('input', function() {
+        let query = this.value.trim();
+        if (query.length < 1) {
+            divSugerencias.style.display = 'none';
+            inputClienteId.value = '';
+            textoSeleccionado.innerText = 'Seleccionado: Consumidor Final';
+            return;
+        }
+
+        fetch(`/pos/buscar-cliente/?q=${encodeURIComponent(query)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.clientes.length > 0) {
+                    let html = '';
+                    data.clientes.forEach(c => {
+                        html += `<button type="button" class="list-group-item list-group-item-action" onclick="seleccionarCliente(${c.id}, '${c.nombre}')">
+                                    <strong>${c.nombre}</strong> <span class="text-muted small">(${c.cedula_o_nit})</span>
+                                 </button>`;
+                    });
+                    divSugerencias.innerHTML = html;
+                    divSugerencias.style.display = 'block';
+                } else {
+                    divSugerencias.innerHTML = `<div class="list-group-item text-muted">No se encontraron clientes</div>`;
+                    divSugerencias.style.display = 'block';
+                }
+            });
+    });
+
+    function seleccionarCliente(id, nombre) {
+        inputClienteId.value = id;
+        inputBuscar.value = nombre;
+        textoSeleccionado.innerText = `Seleccionado: ${nombre}`;
+        divSugerencias.style.display = 'none';
+    }
+
+    document.addEventListener('click', function(e) {
+        if (!inputBuscar.contains(e.target) && !divSugerencias.contains(e.target)) {
+            divSugerencias.style.display = 'none';
+        }
+    });
+
+    // Detección automática al escanear o digitar el código
+    codigoInput.addEventListener('input', function() {
+        const codigo = codigoInput.value.trim();
+        if (codigo.length >= 4) {
+            buscarProducto(codigo);
+            codigoInput.value = ''; 
+        }
+    });
+
+    codigoInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            const codigo = codigoInput.value.trim();
+            if (codigo) {
+                buscarProducto(codigo);
+            }
+            codigoInput.value = '';
+        }
+    });
+
+    function buscarProducto(codigo) {
+        fetch(`/pos/buscar/?codigo=${codigo}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    agregarAlCarrito(data);
+                } else {
+                    console.warn('Producto no encontrado:', codigo);
+                }
+            })
+            .catch(err => console.error(err));
+    }
+
+    function agregarAlCarrito(producto) {
+        let index = cart.findIndex(item => item.id === producto.id);
+        if (index !== -1) {
+            cart[index].cantidad += 1;
+        } else {
+            cart.push({
+                id: producto.id,
+                nombre: producto.nombre,
+                precio: producto.precio,
+                cantidad: 1
+            });
+        }
+        renderCart();
+    }
+
+    function actualizarCantidadManual(id, nuevaCantidad) {
+        let item = cart.find(i => i.id === id);
+        if (item) {
+            let cantidadParsed = parseInt(nuevaCantidad);
+            if (isNaN(cantidadParsed) || cantidadParsed <= 0) {
+                eliminarDelCarrito(id);
+            } else {
+                item.cantidad = cantidadParsed;
+            }
+        }
+        renderCart();
+    }
+
+    function cambiarCantidad(id, delta) {
+        let item = cart.find(i => i.id === id);
+        if (item) {
+            item.cantidad += delta;
+            if (item.cantidad <= 0) {
+                cart = cart.filter(i => i.id !== id);
+            }
+        }
+        renderCart();
+    }
+
+    function eliminarDelCarrito(id) {
+        cart = cart.filter(i => i.id !== id);
+        renderCart();
+    }
+
+    // Funciones para manejar el modal con la interfaz solicitada
+    function mostrarModalVaciar() {
+        if (cart.length === 0) return; // Si ya está vacío, no hace nada
+        modalEliminarInstance.show();
+    }
+
+    function ejecutarVaciarCarrito() {
+        cart = [];
+        renderCart();
+        modalEliminarInstance.hide();
+    }
+
+    function renderCart() {
+        cartTableBody.innerHTML = '';
+        let total = 0;
+
+        if (cart.length === 0) {
+            cartTableBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">El carrito está vacío. Escanea un producto.</td></tr>`;
+            totalPagarEl.innerText = '$0.00';
+            cambioDevueltoEl.innerText = '$0.00';
+            return;
+        }
+
+        cart.forEach(item => {
+            let subtotal = item.precio * item.cantidad;
+            total += subtotal;
+
+            cartTableBody.innerHTML += `
+                <tr>
+                    <td class="fw-bold">${item.nombre}</td>
+                    <td>$${item.precio.toFixed(2)}</td>
+                    <td>
+                        <div class="input-group input-group-sm">
+                            <button class="btn btn-outline-secondary" onclick="cambiarCantidad(${item.id}, -1)">-</button>
+                            <input type="number" class="form-control text-center px-1" value="${item.cantidad}" min="1" onchange="actualizarCantidadManual(${item.id}, this.value)">
+                            <button class="btn btn-outline-secondary" onclick="cambiarCantidad(${item.id}, 1)">+</button>
+                        </div>
+                    </td>
+                    <td>$${subtotal.toFixed(2)}</td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" onclick="eliminarDelCarrito(${item.id})" title="Eliminar producto">🗑️</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        totalPagarEl.innerText = `$${total.toFixed(2)}`;
+        calcularCambio();
+    }
+
+    function cambiarMetodoPago() {
+        let metodo = metodoPagoSelect.value;
+        if (metodo === 'Efectivo') {
+            seccionEfectivo.style.display = 'block';
+        } else {
+            seccionEfectivo.style.display = 'none';
+            efectivoInput.value = '';
+        }
+    }
+
+    efectivoInput.addEventListener('input', calcularCambio);
+
+    function calcularCambio() {
+        let metodo = metodoPagoSelect.value;
+        if (metodo !== 'Efectivo') {
+            cambioDevueltoEl.innerText = '$0.00';
+            return;
+        }
+
+        let total = parseFloat(totalPagarEl.innerText.replace('$', '')) || 0;
+        let efectivo = parseFloat(efectivoInput.value) || 0;
+        let cambio = efectivo - total;
+        cambioDevueltoEl.innerText = `$${cambio >= 0 ? cambio.toFixed(2) : '0.00'}`;
+    }
+
+    // Enviar la venta al backend, imprimir el recibo y limpiar
+    btnCobrar.addEventListener('click', function() {
+        if (cart.length === 0) {
+            alert('El carrito está vacío.');
+            return;
+        }
+
+        let metodoPago = metodoPagoSelect.value;
+        let total = parseFloat(totalPagarEl.innerText.replace('$', ''));
+        let efectivo = metodoPago === 'Efectivo' ? (parseFloat(efectivoInput.value) || 0) : total;
+
+        if (metodoPago === 'Efectivo' && efectivo < total) {
+            alert('El efectivo recibido es insuficiente.');
+            return;
+        }
+
+        let clienteId = document.getElementById('cliente_id').value;
+
+        fetch('/pos/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                cliente_id: clienteId || null,
+                cart: cart,
+                metodo_pago: metodoPago,
+                efectivo_recibido: efectivo
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                imprimirRecibo(data);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    });
+
+    function imprimirRecibo(data) {
+        let ventanaImpresion = window.open('', '_blank', 'width=400,height=600');
+        
+        let htmlDetalles = '';
+        if (data.detalles) {
+            data.detalles.forEach(item => {
+                htmlDetalles += `
+                    <tr>
+                        <td>${item.nombre} (x${item.cantidad})</td>
+                        <td style="text-align: right;">$${item.subtotal.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        ventanaImpresion.document.write(`
+            <html>
+                <head>
+                    <title>Recibo de Venta #${data.venta_id}</title>
+                    <style>
+                        body { font-family: monospace; font-size: 12px; width: 300px; margin: 0 auto; padding: 10px; }
+                        h2, p { text-align: center; margin: 5px 0; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        td { padding: 4px 0; }
+                        .totales { margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px; }
+                    </style>
+                </head>
+                <body>
+                    <h2>${data.tienda_nombre || 'Minimarket SoldOut'}</h2>
+                    <p>Factura de Venta: #${data.venta_id}</p>
+                    <p>Fecha: ${data.fecha_hora}</p>
+                    <p>Método de Pago: ${data.metodo_pago}</p>
+                    <hr style="border-top: 1px dashed #000;">
+                    <p style="text-align: left;"><strong>Cliente:</strong> ${data.cliente_nombre}</p>
+                    <p style="text-align: left;"><strong>Cédula/NIT:</strong> ${data.cliente_cedula}</p>
+                    <table>
+                        ${htmlDetalles}
+                    </table>
+                    <div class="totales">
+                        <p style="text-align: right;"><strong>TOTAL: $${data.total.toFixed(2)}</strong></p>
+                        <p style="text-align: right;">Efectivo Recibido: $${data.efectivo_recibido.toFixed(2)}</p>
+                        <p style="text-align: right;">Cambio: $${data.cambio.toFixed(2)}</p>
+                    </div>
+                    <p style="margin-top: 15px; text-align: center;">¡Gracias por su compra!</p>
+                </body>
+            </html>
+        `);
+        ventanaImpresion.document.close();
+        ventanaImpresion.focus();
+        setTimeout(() => {
+            ventanaImpresion.print();
+            ventanaImpresion.close();
+        }, 500);
+    }
+</script>
+{% endblock %}

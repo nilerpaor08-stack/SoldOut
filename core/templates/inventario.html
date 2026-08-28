@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventario - Minimarket{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Encabezado y Botón para abrir Modal de Crear -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark">📦 Gestión de Inventario</h2>
+            <p class="text-muted mb-0">Controla tus productos, stock y precios mediante ventanas emergentes.</p>
+        </div>
+        <button type="button" class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalProducto" onclick="prepararCreacion()">
+            + Nuevo Producto
+        </button>
+    </div>
+
+    <!-- Tabla de Inventario Actual -->
+    <div class="card shadow-sm border-0 p-4">
+        <div style="height: 500px; overflow-y: auto;">
+            <table class="table table-hover align-middle">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th>Código</th>
+                        <th>Producto</th>
+                        <th>Precio</th>
+                        <th>Stock</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in productos %}
+                    <tr>
+                        <td><code>{{ p.codigo_barras }}</code></td>
+                        <td class="fw-bold">{{ p.nombre }}</td>
+                        <td>${{ p.precio_venta }}</td>
+                        <td>
+                            <span class="badge {% if p.stock_actual > 5 %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ p.stock_actual }} un.
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <!-- Botón Editar (Abre el modal y rellena los datos) -->
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    data-bs-toggle="modal" data-bs-target="#modalProducto"
+                                    onclick="prepararEdicion('{{ p.id }}', '{{ p.nombre|escapejs }}', '{{ p.codigo_barras }}', '{{ p.precio_venta }}', '{{ p.stock_actual }}')">
+                                ✏️ Editar
+                            </button>
+                            
+                            <!-- Botón Eliminar (Abre el modal de confirmación) -->
+                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                    data-bs-toggle="modal" data-bs-target="#modalEliminar"
+                                    onclick="prepararEliminacion('{{ p.id }}', '{{ p.nombre|escapejs }}')">
+                                🗑️ Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No hay productos registrados en el inventario.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 1. MODAL ÚNICO PARA CREAR Y EDITAR PRODUCTO -->
+<div class="modal fade" id="modalProducto" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="formProducto" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="producto_id" id="form-producto-id">
+                
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="fw-bold" id="modalProductoTitulo">📦 Registrar Nuevo Producto</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Código de Barras (Escanea aquí)</label>
+                        <input type="text" name="codigo_barras" id="form-codigo" class="form-control" required autocomplete="off" placeholder="Escanea o escribe el código...">
+                        <div id="buscando-spinner" class="form-text text-primary d-none">🔍 Buscando producto automáticamente...</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Nombre del Producto</label>
+                        <input type="text" name="nombre" id="form-nombre" class="form-control" required style="background-color: #f8f9fa;" placeholder="Se completará al escanear...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Precio de Venta ($)</label>
+                        <input type="number" step="0.01" name="precio_venta" id="form-precio" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Stock Inicial / Actual</label>
+                        <input type="number" name="stock_actual" id="form-stock" class="form-control" required>
+                    </div>
+                </div>
+                
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold" id="form-btn-submit">Guardar Producto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 2. MODAL DE CONFIRMACIÓN PARA ELIMINAR -->
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow text-center p-3">
+            <div class="modal-body">
+                <h4 class="fw-bold mb-3">¿Estás seguro?</h4>
+                <p class="text-muted mb-4">Se eliminará permanentemente el producto <span id="eliminar-nombre-producto" class="fw-bold text-dark"></span> del inventario.</p>
+                
+                <form id="formEliminar" method="POST" class="d-flex justify-content-center gap-2">
+                    {% csrf_token %}
+                    <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4">Sí, eliminar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Forzar actualización del valor de nombre antes de enviar el formulario
+    document.getElementById('formProducto').addEventListener('submit', function(e) {
+        let inputNombre = document.getElementById('form-nombre');
+        // Asegura que el valor actual del DOM se mantenga en el elemento value
+        inputNombre.setAttribute('value', inputNombre.value);
+    });
+
+    document.getElementById('form-codigo').addEventListener('change', function() {
+        let codigo = this.value.trim();
+        if (!codigo) return;
+
+        let spinner = document.getElementById('buscando-spinner');
+        let inputNombre = document.getElementById('form-nombre');
+        
+        spinner.classList.remove('d-none');
+        inputNombre.value = "Buscando información...";
+
+        fetch(`https://world.openfoodfacts.org/api/v0/product/${codigo}.json`)
+            .then(response => response.json())
+            .then(data => {
+                spinner.classList.add('d-none');
+                if (data.status === 1) {
+                    let producto = data.product;
+                    let nombreCompleto = producto.product_name || producto.product_name_es || "Producto sin nombre";
+                    if (producto.brands) {
+                        nombreCompleto = producto.brands + " - " + nombreCompleto;
+                    }
+                    inputNombre.value = nombreCompleto;
+                    inputNombre.dispatchEvent(new Event('input')); // Dispara el evento nativo para que el DOM lo registre
+                } else {
+                    inputNombre.value = "";
+                    inputNombre.placeholder = "No encontrado en la web. Escríbelo manualmente.";
+                }
+            })
+            .catch(error => {
+                spinner.classList.add('d-none');
+                inputNombre.value = "";
+                console.error("Error al buscar el código:", error);
+            });
+    });
+
+    function prepararCreacion() {
+        document.getElementById('modalProductoTitulo').innerText = '📦 Registrar Nuevo Producto';
+        document.getElementById('formProducto').action = "{% url 'crear_producto' %}";
+        document.getElementById('form-producto-id').value = '';
+        document.getElementById('form-codigo').value = '';
+        document.getElementById('form-nombre').value = '';
+        document.getElementById('form-precio').value = '';
+        document.getElementById('form-stock').value = '';
+        document.getElementById('form-btn-submit').innerText = 'Guardar Producto';
+    }
+
+    function prepararEdicion(id, nombre, codigo, precio, stock) {
+        document.getElementById('modalProductoTitulo').innerText = '✏️ Editar Producto';
+        document.getElementById('formProducto').action = `/inventario/editar/${id}/`;
+        document.getElementById('form-producto-id').value = id;
+        document.getElementById('form-codigo').value = codigo;
+        document.getElementById('form-nombre').value = nombre;
+        document.getElementById('form-precio').value = precio;
+        document.getElementById('form-stock').value = stock;
+        document.getElementById('form-btn-submit').innerText = 'Guardar cambios';
+    }
+
+    function prepararEliminacion(id, nombre) {
+        document.getElementById('eliminar-nombre-producto').innerText = nombre;
+        document.getElementById('formEliminar').action = `/inventario/eliminar/${id}/`;
+    }
+</script>
+{% endblock %}

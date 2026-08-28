@@ -1,0 +1,251 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SoldOut{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{% static 'Logo.png' %}">
+    <style>
+        :root {
+            --bg-main: #f8f9fa;         /* Fondo general claro/gris suave para legibilidad */
+            --card-bg: #ffffff;         /* Fondo de cuadros/tarjetas totalmente blanco */
+            --sidebar-bg: #212529;      /* Negro/Gris muy oscuro para el menú lateral */
+            --sidebar-hover: #343a40;   /* Gris intermedio para hover */
+            --text-main: #212529;       /* Texto principal oscuro para alta visibilidad */
+            --text-muted: #6c757d;      /* Texto secundario en gris */
+            --border-color: #dee2e6;    /* Bordes sutiles y limpios */
+            --active-bg: #495057;       /* Gris oscuro para elementos activos */
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+        
+        /* Estilos de la Barra Lateral (Oscura) */
+        #sidebar {
+            width: 260px;
+            min-height: 100vh;
+            background-color: var(--sidebar-bg);
+            color: #ffffff;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.3s ease-in-out;
+            overflow: visible !important; 
+            border-right: 1px solid #373b3e;
+        }
+
+        #sidebar.collapsed {
+            margin-left: -260px;
+        }
+
+        #sidebar .nav-link {
+            color: #adb5bd;
+            padding: 12px 20px;
+            margin: 4px 12px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.2s ease-in-out;
+        }
+        
+        #sidebar .nav-link:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        #sidebar .nav-link.active {
+            color: #ffffff;
+            background-color: var(--active-bg);
+        }
+
+        /* Columna vertical completa lateral */
+        .sidebar-toggle-btn {
+            position: absolute;
+            top: 0;
+            right: -30px; 
+            width: 30px;   
+            height: 100vh; 
+            background-color: var(--sidebar-bg);
+            color: #f8f9fa;
+            border: none;
+            border-top-right-radius: 6px;
+            border-bottom-right-radius: 6px;
+            display: flex;
+            align-items: center;    
+            justify-content: center; 
+            cursor: pointer;
+            font-size: 1.2rem;
+            box-shadow: 4px 0px 10px rgba(0,0,0,0.15);
+            transition: background-color 0.2s;
+            z-index: 105;
+            border-right: 1px solid #373b3e;
+        }
+
+        .sidebar-toggle-btn:hover {
+            background-color: var(--sidebar-hover);
+        }
+
+        /* Contenido Principal */
+        #content-wrapper {
+            margin-left: 260px;
+            padding: 30px;
+            width: calc(100% - 260px);
+            transition: all 0.3s ease-in-out;
+            background-color: var(--bg-main);
+            min-height: 100vh;
+        }
+        
+        #content-wrapper.expanded {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        #content-wrapper.auth-page {
+            margin-left: 0 !important;
+            width: 100% !important;
+            padding: 0;
+        }
+
+        /* Cuadros, tarjetas y contenedores (Blancos y limpios con bordes de gris suave) */
+        .card {
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.04);
+        }
+
+        /* Tablas totalmente visibles */
+        .table {
+            color: var(--text-main);
+            background-color: var(--card-bg);
+        }
+        
+        /* Formularios limpios y legibles */
+        .form-control, .form-select {
+            background-color: #ffffff;
+            color: var(--text-main);
+            border-color: var(--border-color);
+        }
+        
+        .form-control:focus, .form-select:focus {
+            background-color: #ffffff;
+            color: var(--text-main);
+            border-color: #adb5bd;
+            box-shadow: 0 0 0 0.2rem rgba(33, 37, 41, 0.1);
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <!-- BARRA LATERAL -->
+    {% if request.resolver_match.url_name not in 'login,registro' %}
+    <nav id="sidebar">
+        <div>
+            <!-- Encabezado / Logo y Tienda -->
+            <div class="sidebar-brand p-3 text-center position-relative">
+                <img src="{% static 'Logo_SoldOut.png' %}" alt="Logo SoldOut" class="img-fluid mb-1" style="max-height: 200px; object-fit: contain;">
+                <span class="medium text-white fw-semibold d-block mt-1">{{ request.session.tienda_nombre }}</span>
+            </div>
+
+            <!-- Menú de Navegación -->
+            <ul class="nav flex-column mt-3">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'home' %}">
+                        🏠 Home
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'pos' %}active{% endif %}" href="{% url 'pos' %}">
+                        🛒 Ventas
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'inventario' %}active{% endif %}" href="{% url 'inventario' %}">
+                        📦 Inventario
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'cliente' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'lista_clientes' %}">
+                        👥 Clientes
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Pie de la barra lateral -->
+        <div class="p-3 border-top border-secondary">
+            <div class="text-white-50 small mb-2 text-center" style="font-size: 0.8rem;">
+                Contáctanos: <strong class="text-white">3242329685</strong>
+            </div>
+            <div class="mb-2 text-center">
+                <span class="text-secondary" style="font-size: 0.75rem;">SoldOut v1.0</span>
+            </div>
+            <form action="{% url 'logout' %}" method="POST" class="d-grid">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm fw-bold d-flex align-items-center justify-content-center gap-2 py-1">
+                    <span>🚪 Cerrar Sesión</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Pestaña lateral interactiva en el borde -->
+        <button class="sidebar-toggle-btn" id="toggleBtn" onclick="toggleSidebar()" title="Mostrar/Ocultar menú">
+            &laquo;
+        </button>
+    </nav>
+    {% endif %}
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div id="content-wrapper" class="{% if request.resolver_match.url_name in 'login,registro' %}auth-page{% endif %}">
+        
+        {% if request.resolver_match.url_name not in 'login,registro' %}
+        <!-- Alerta flotante de vencimiento (si quedan 3 días o menos) -->
+        {% if alerta_vencimiento %}
+        <div class="alert alert-warning alert-dismissible fade show shadow-sm mb-4" role="alert">
+            {{ alerta_vencimiento }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        {% block content %}
+        {% endblock %}
+    </div>
+
+    <!-- Script para Alternar Sidebar y cambiar la flecha -->
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const content = document.getElementById('content-wrapper');
+            const btn = document.getElementById('toggleBtn');
+            
+            if (sidebar) {
+                sidebar.classList.toggle('collapsed');
+                content.classList.toggle('expanded');
+                
+                // Cambia la dirección de la flecha según el estado
+                if (sidebar.classList.contains('collapsed')) {
+                    btn.innerHTML = '&raquo;'; // Muestra "»" cuando está cerrado para abrír
+                } else {
+                    btn.innerHTML = '&laquo;'; // Muestra "«" cuando está abierto para cerrar
+                }
+            }
+        }
+    </script>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
